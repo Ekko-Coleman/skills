@@ -1,0 +1,11 @@
+# Stage 4 filter engine (embedding-free) dependencies.
+# See references/filtering.md for the method these back.
+scikit-learn>=1.3
+wordfreq
+numpy
+
+# Optional, NOT installed by default and NOT on the hot path.
+# Only needed if you pass filter.py --fallback-embeddings, the
+# paraphrase-aware escape hatch for when lexical clustering degenerates.
+# Uncomment to enable:
+# sentence-transformers

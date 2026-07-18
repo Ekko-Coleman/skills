@@ -1,0 +1,15 @@
+# Per-run audit artifacts are disposable output, not part of the skill.
+# Keep the placeholder so runs/ exists on a fresh checkout.
+runs/*
+!runs/.gitkeep
+
+# Orchestration/session working state written during a build.
+.agents/
+
+# Python caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# macOS
+.DS_Store

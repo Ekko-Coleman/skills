@@ -1,0 +1,38 @@
+# Offline evaluation layer (U9) dependencies. Isolated here per KTD7/R26 —
+# never imported by scripts/filter.py, which stays lexical/embedding-free
+# and online. See run_eval.py / judge.py / datasets.py docstrings for how
+# each dependency maps to a specific creativity-eval extension point, and
+# for the (real, kit-confirmed) module-import-time side effects that make
+# eagerly importing the kit's own modules unsafe even from here.
+
+# Base deps this eval layer's own code (run_eval.py, judge.py, datasets.py)
+# needs unconditionally. Everything else below is only needed to wire a
+# REAL (non-mocked) run against creativity-eval's actual backends.
+numpy
+
+# --- Real judge backend (judge.py's call_fn, when not mocked) -------------
+# creativity-eval's src.LLMevalframeworks.modified_chateval_combined needs:
+# openai
+# chromadb
+# sentence-transformers   # dunzhang/stella_en_1.5B_v5 embeddings
+
+# --- Real entailment backend (run_eval.py's entailment_fn, when not the
+# default placeholder) -- creativity-eval supports two interchangeable
+# backends for this role (confirmed via its own entailment:gpt4|deberta
+# CLI toggle):
+# transformers            # + torch, for src.dabertaMNLI (tasksource/deberta-base-long-nli)
+# torch
+# openai                  # alternative: src.openai_funcs.get_entailment_openai
+
+# --- Real full-corpus MacGyver fetch (datasets.py's fetch_live(), not the
+# default vendored subset) -------------------------------------------------
+# pandas
+# openpyxl
+# datasets                # HuggingFace datasets library -- CAUTION: this
+                          # package name collides with this directory's own
+                          # eval/datasets.py when eval/ is on sys.path (the
+                          # flat-import convention scripts/ also uses, see
+                          # eval/tests/conftest.py). Only fetch_live() needs
+                          # it, and it lazy-imports pandas/openpyxl inline
+                          # rather than importing the HF `datasets` library
+                          # by name, precisely to sidestep this collision.

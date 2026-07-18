@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Bootstrap the running Tethr system.
+
+Starts the two long-lived processes that make Tethr live:
+
+1. The intake HTTP listener (``python -m tethr.intake_http``) -- the durable,
+   ack-after-write capture channel the iOS Shortcut posts to.
+2. The persistent companion/orchestrator session as a background-managed
+   Claude Code process (``claude --bg``), loaded with
+   ``tethr.companion.SYSTEM_PROMPT`` so it behaves as both chat companion and
+   queue orchestrator.
+
+The companion is launched as a background agent (``--bg``) rather than a bare
+foreground terminal so it survives the launching terminal closing -- a bare
+foreground process would undermine the always-on requirement.
+
+This script is host-level bootstrap glue, not application logic; it has no
+automated tests (per the plan) and is verified operationally.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+
+from tethr import companion, intake_http
+
+
+def _child_env() -> dict[str, str]:
+    """Environment for child processes.
+
+    Clears CLAUDECODE so that, if tethr-watch is itself run from inside an
+    active Claude Code session (e.g. a human testing it), launching ``claude``
+    isn't blocked by the "cannot be launched inside another Claude Code
+    session" guard. Harmless when not run from inside a session.
+    """
+    env = os.environ.copy()
+    env.pop("CLAUDECODE", None)
+    return env
+
+
+def start_intake() -> subprocess.Popen[bytes]:
+    port = intake_http.get_intake_port()
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "tethr.intake_http"],
+        env=_child_env(),
+    )
+    print(f"[tethr-watch] intake listener started (pid {proc.pid}) on port {port}")
+    return proc
+
+
+def start_companion() -> None:
+    """Launch the persistent companion/orchestrator as a background agent.
+
+    Writes SYSTEM_PROMPT to a temp file and passes it via
+    ``--append-system-prompt-file`` rather than ``--system-prompt-file``
+    (both verified against ``claude --help`` / arg-probing: the CLI supports
+    ``--system-prompt[-file]`` and ``--append-system-prompt[-file]``, plus
+    ``--bg``). ``--system-prompt`` fully REPLACES Claude Code's default
+    system prompt, which would strip its baseline tool-use/behavioral
+    scaffolding -- not something to discard for a session meant to run
+    unattended for long stretches. Appending layers Tethr's identity and
+    self-wake loop on top of that scaffolding instead of replacing it. A
+    file avoids shell-quoting a large multi-line prompt.
+    """
+    fd, prompt_path = tempfile.mkstemp(prefix="tethr-system-prompt-", suffix=".txt")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(companion.SYSTEM_PROMPT)
+
+    cmd = [
+        "claude",
+        "--bg",
+        "--append-system-prompt-file",
+        prompt_path,
+        "Tethr is starting. Begin your queue-processing loop: schedule your "
+        "self-wake and start watching the queue.",
+    ]
+    result = subprocess.run(
+        cmd,
+        env=_child_env(),
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        print(
+            "[tethr-watch] failed to launch companion session:\n"
+            f"{result.stderr.strip()}",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+
+    session_line = result.stdout.strip() or "(no session id reported)"
+    print(f"[tethr-watch] companion session launched: {session_line}")
+    print(f"[tethr-watch] system prompt written to {prompt_path}")
+
+
+def main() -> None:
+    print("[tethr-watch] starting Tethr...")
+    intake_proc = start_intake()
+    start_companion()
+    print(
+        "[tethr-watch] Tethr is up. Companion runs in the background "
+        "(reach it via `claude` remote control / agent view); intake listener "
+        f"is running as pid {intake_proc.pid}. Ctrl-C to stop the intake "
+        "listener (the background companion keeps running)."
+    )
+    try:
+        intake_proc.wait()
+    except KeyboardInterrupt:
+        print("\n[tethr-watch] stopping intake listener...")
+        intake_proc.terminate()
+        intake_proc.wait()
+
+
+if __name__ == "__main__":
+    main()

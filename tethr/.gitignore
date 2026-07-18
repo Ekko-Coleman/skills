@@ -1,0 +1,15 @@
+# Tethr runtime artifacts (never part of the skill source)
+*.db
+*.db-shm
+*.db-wal
+.tethr/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.venv/
+venv/

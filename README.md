@@ -11,6 +11,7 @@ Each skill lives in its own directory with its own README, license, and tests. T
 | Skill | What it does |
 | --- | --- |
 | [**loopita**](./loopita) | Meta-orchestration for complex or large work. Analyzes a task, picks an execution strategy — a single iterative pass, a bounded loop with an explicit end condition, or a parallel swarm of sub-agents — and drives it to completion while keeping the main context lean. Persists state to files, produces a detailed audit on completion, and learns across runs. |
+| [**tethr**](./tethr) | A personal, always-on daily companion: one persistent session that is both a chat companion and a background orchestrator — durable SQLite task queue, self-wake processing every ~10 minutes, reasoning-based triage, honest audit trails, an idea archive, and a nightly "dream stage" that reconciles the day into memory and a morning digest. |
 | [**swarm-brainstorm**](./swarm-brainstorm) | Brute-force creative ideation, a.k.a. *The Court Jester Protocol*. Fans out a swarm of cheap, radically-constrained persona agents to populate the tails of the model's output distribution, statistically filters genuine outliers from both consensus and noise, and synthesizes the survivors into a baseline-vs-emergent report. |
 
 ### loopita — orchestration
@@ -20,6 +21,15 @@ Claude Code already ships the heavy machinery (the `Workflow` tool, `/loop` + `S
 ```text
 > Migrate every API route in this repo to the new auth middleware, and keep going until tests are green.
 # Loopita activates, picks a strategy, slices the work, and reports an audit when done.
+```
+
+### tethr — always-on daily companion
+
+Tethr turns a persistent Claude Code session into a named daily presence you talk to ("hey Tethr") that also quietly works a shared queue in the background. External apps push raw text into a localhost ack-after-write intake listener (an iOS Shortcut, another AI, `curl`); Tethr triages each item with its own reasoning, claims work atomically from a SQLite store built for crash-safety (leases, fencing generations), does simple items itself and hands complex ones to loopita, and audits every outcome — failures included. Queue payloads are treated as untrusted data end to end.
+
+```text
+> Start Tethr — be my daily companion.
+curl -X POST localhost:8765 --data 'book the car service this week'
 ```
 
 ### swarm-brainstorm — swarm brainstorming
@@ -49,6 +59,7 @@ Or install manually by symlinking a skill into your skills directory:
 git clone https://github.com/Ekko-Coleman/skills.git && cd skills
 ln -s "$(pwd)/loopita" ~/.claude/skills/loopita
 ln -s "$(pwd)/swarm-brainstorm" ~/.claude/skills/swarm-brainstorm
+ln -s "$(pwd)/tethr" ~/.claude/skills/tethr
 ```
 
 Some skills have extra requirements (e.g. Python packages for `swarm-brainstorm`'s filter stage) — check the skill's own README before first use.
@@ -65,9 +76,10 @@ Each skill is a self-contained directory at the repo root — `SKILL.md` entry p
 ```text
 skills/
 ├── loopita/            # orchestration skill
-└── swarm-brainstorm/   # swarm ideation skill (Court Jester Protocol)
+├── swarm-brainstorm/   # swarm ideation skill (Court Jester Protocol)
+└── tethr/              # always-on daily companion skill
 ```
 
 ## License
 
-Each skill is licensed independently — both are currently MIT. See the `LICENSE` file inside each skill directory.
+Each skill is licensed independently — all are currently MIT. See the `LICENSE` file inside each skill directory.

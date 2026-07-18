@@ -8,6 +8,11 @@
       "skills": ["loopita"]
     },
     {
+      "title": "Companion",
+      "description": "An always-on daily companion — one persistent session that chats, captures ideas and tasks into a durable queue, self-wakes to process them, and reconciles each day into memory and a morning digest.",
+      "skills": ["tethr"]
+    },
+    {
       "title": "Brainstorming",
       "description": "Brute-force creative ideation that fans out a swarm of persona agents, statistically filters genuine outliers from consensus and noise, and synthesizes a baseline-vs-emergent report.",
       "skills": ["swarm-brainstorm"]

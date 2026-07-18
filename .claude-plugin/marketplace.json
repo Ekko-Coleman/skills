@@ -12,6 +12,12 @@
       "skills": ["./"]
     },
     {
+      "name": "tethr",
+      "source": "./tethr",
+      "description": "Always-on daily companion: one persistent session that is both chat companion and background orchestrator, with a durable SQLite queue, self-wake processing, triage, audits, and a nightly dream-stage.",
+      "skills": ["./"]
+    },
+    {
       "name": "swarm-brainstorm",
       "source": "./swarm-brainstorm",
       "description": "The Court Jester Protocol: swarm brainstorming that fans out persona agents, statistically filters genuine outliers, and synthesizes a baseline-vs-emergent report.",

@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Manual/debugging entry point for Tethr's dream-stage.
+
+IMPORTANT LIMITATION: this script does NOT run the real nightly dream-stage
+cycle. The actual reconciliation judgment -- deciding a tier, importance
+score, and summary for each of the day's audits, and writing the digest text
+-- requires live LLM reasoning inside the companion/orchestrator session (see
+`tethr.companion.SYSTEM_PROMPT`'s "NIGHTLY DREAM-STAGE" section and
+`tethr.dream_stage`'s module docstring). This script cannot do that judgment
+and does not attempt to invoke `claude` or any other model.
+
+What this script DOES do -- the deterministic pieces only:
+  1. `tethr.dream_stage.defer_stale_in_flight()` -- push stale in-progress
+     items back to pending.
+  2. `tethr.dream_stage.run_housekeeping()` -- WAL checkpoint, backup,
+     integrity check, and pruning.
+  3. Print `tethr.store.get_memory_for_day()` and
+     `tethr.store.get_needs_review_items()` for the given day, as a quick,
+     non-LLM status view.
+
+Do not mistake this for the real nightly cycle -- it exists for debugging and
+manual housekeeping only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from tethr import dream_stage, store
+
+
+def _default_day() -> str:
+    return datetime.now(timezone.utc).date().isoformat()
+
+
+def _default_backup_dest() -> str:
+    return str(Path.home() / ".tethr" / "backups" / f"tethr-backup-{_default_day()}.db")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Manual/debugging entry point for Tethr's dream-stage. Runs ONLY "
+            "the deterministic pieces (stale-lease deferral + housekeeping) "
+            "and prints a non-LLM status view. Does NOT run the real nightly "
+            "reconciliation or produce a real digest -- that requires live "
+            "reasoning inside the companion session."
+        )
+    )
+    parser.add_argument(
+        "--day",
+        default=_default_day(),
+        help="Day to report on, as YYYY-MM-DD (default: today, UTC).",
+    )
+    parser.add_argument(
+        "--grace-minutes",
+        type=float,
+        default=dream_stage.DEFAULT_GRACE_MINUTES,
+        help="Grace period before an in-progress item is deferred (default: %(default)s).",
+    )
+    parser.add_argument(
+        "--backup-dest",
+        default=None,
+        help="Destination path for the housekeeping backup (default: ~/.tethr/backups/).",
+    )
+    parser.add_argument(
+        "--retention-days",
+        type=int,
+        default=30,
+        help="Retention window for pruning reconciled audit rows (default: %(default)s).",
+    )
+    parser.add_argument(
+        "--skip-housekeeping",
+        action="store_true",
+        help="Skip the checkpoint/backup/integrity/prune step.",
+    )
+    args = parser.parse_args()
+
+    print(
+        "[tethr-dream] NOTE: this is a manual/debugging tool. It does NOT run "
+        "the real nightly reconciliation or produce a real digest -- see this "
+        "script's own docstring.",
+        file=sys.stderr,
+    )
+
+    deferred_ids = dream_stage.defer_stale_in_flight(grace_minutes=args.grace_minutes)
+    print(f"[tethr-dream] deferred {len(deferred_ids)} stale in-progress item(s): {deferred_ids}")
+
+    if not args.skip_housekeeping:
+        backup_dest = args.backup_dest or _default_backup_dest()
+        housekeeping_result = dream_stage.run_housekeeping(
+            backup_dest, retention_days=args.retention_days
+        )
+        print("[tethr-dream] housekeeping result:")
+        print(json.dumps(housekeeping_result, indent=2))
+    else:
+        print("[tethr-dream] housekeeping skipped (--skip-housekeeping).")
+
+    memory_entries = store.get_memory_for_day(args.day)
+    needs_review = store.get_needs_review_items()
+
+    print(f"\n[tethr-dream] status for {args.day} (non-LLM view):")
+    print(f"  memory entries already reconciled for this day: {len(memory_entries)}")
+    for entry in memory_entries:
+        print(f"    - [{entry.tier}] ({entry.importance_score:.2f}) {entry.summary}")
+    print(f"  rolling needs-review items (not filtered by day): {len(needs_review)}")
+    for item in needs_review:
+        print(f"    - #{item.id}: {item.payload}")
+    print(f"  day reconciled: {store.is_day_reconciled(args.day)}")
+
+
+if __name__ == "__main__":
+    main()

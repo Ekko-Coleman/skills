@@ -1,0 +1,18 @@
+[project]
+name = "tethr"
+version = "0.1.0"
+description = "Tethr - a personal, always-on daily AI companion built on Claude Code"
+requires-python = ">=3.11"
+dependencies = []
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "pytest>=7.0",
+]
+
+[tool.uv]
+managed = true

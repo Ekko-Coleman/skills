@@ -1,4 +1,4 @@
-# No Bad Idea
+# Swarm Brainstorm
 
 **Codename: The Court Jester Protocol**
 
@@ -24,16 +24,10 @@ Using the [skills.sh](https://skills.sh) CLI:
 
 ```bash
 # Install into the current project
-npx skills add Ekko-Coleman/no-bad-idea
+npx skills add Ekko-Coleman/skills@swarm-brainstorm
 
 # ...or install globally for all projects
-npx skills add Ekko-Coleman/no-bad-idea -g
-```
-
-The repo hosts a single skill, so the command above auto-discovers it. To be explicit:
-
-```bash
-npx skills add Ekko-Coleman/no-bad-idea@swarm-brainstorm
+npx skills add Ekko-Coleman/skills@swarm-brainstorm -g
 ```
 
 ## Requirements
@@ -44,16 +38,15 @@ npx skills add Ekko-Coleman/no-bad-idea@swarm-brainstorm
   report scripts:
 
   ```bash
-  pip install -r skills/swarm-brainstorm/scripts/requirements.txt
+  pip install -r scripts/requirements.txt
   ```
 
   (`scikit-learn`, `wordfreq`, `numpy`. `sentence-transformers` is optional and off by
   default — only needed for the `--fallback-embeddings` escape hatch.)
 - **Node.js** for the Workflow scripts. They use Node built-ins only — no `npm install`.
 
-The offline evaluation layer (`skills/swarm-brainstorm/eval/`) is developer-only and not on
-the runtime hot path; its heavier dependencies are documented and commented out in
-`eval/requirements.txt`.
+The offline evaluation layer (`eval/`) is developer-only and not on the runtime hot path;
+its heavier dependencies are documented and commented out in `eval/requirements.txt`.
 
 ## Usage
 
@@ -68,31 +61,33 @@ s/m/l/xl); larger tiers trip a cost-confirmation gate. If no size is given, a co
 default is used. Output lands in `runs/<run-id>/` with `report.md` (baseline vs. emergent
 ideas, or a truthful "no outliers" outcome report) and a self-contained `report.html`.
 
-## Repository layout
+## Layout
 
 ```text
-no-bad-idea/
-├── skills/swarm-brainstorm/   # the installable skill (SKILL.md + scripts/references/workflows/eval)
-├── docs/
-│   ├── brainstorms/           # requirements brainstorms
-│   └── plans/                 # implementation plans
-├── initial-spec.md            # product specification / source of truth for architecture
-└── README.md
+swarm-brainstorm/
+├── SKILL.md               # the skill entry point
+├── scripts/               # Python filter, ledger, calibration, tally, and report scripts
+├── references/            # personas, orchestration, council — depth loaded on demand
+├── workflows/             # Workflow scripts for the swarm fan-out and council
+├── eval/                  # developer-only offline evaluation layer
+├── docs/                  # requirements brainstorms and implementation plans
+└── initial-spec.md        # product specification / source of truth for architecture
 ```
 
 ## Local development / dogfooding
 
-To use the skill from *inside this repo* while developing it, symlink it into the project's
-`.claude/skills/` so Claude Code auto-loads it (this symlink is gitignored):
+To use the skill from *inside this repo* while developing it, symlink it into the
+workspace's `.claude/skills/` so Claude Code auto-loads it (this symlink is gitignored):
 
 ```bash
-ln -s ../../skills/swarm-brainstorm .claude/skills/swarm-brainstorm
+# from the repo root
+mkdir -p .claude/skills
+ln -s ../../swarm-brainstorm .claude/skills/swarm-brainstorm
 ```
 
-Run the test suites from the skill directory:
+Run the test suites from this directory:
 
 ```bash
-cd skills/swarm-brainstorm
 python -m pytest scripts/tests eval/tests
 node workflows/swarm.workflow.test.js
 node workflows/council.workflow.test.js

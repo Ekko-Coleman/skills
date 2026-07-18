@@ -1,0 +1,45 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Claude Code local state
+.claude/settings.local.json
+.claude/*.local.json
+.mcp.local.json
+*.local.md
+
+# Local dogfood symlinks (.claude/skills/<name> -> ../../<name>).
+# Real users install via `npx skills add Ekko-Coleman/skills@<name>`.
+/.claude/skills/
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Dependencies
+node_modules/
+
+# Packaged skill archives
+*.zip
+*.tar.gz
+
+# Python caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# AgentOps / Loopita orchestration session artifacts
+.agents/
+.loopita/

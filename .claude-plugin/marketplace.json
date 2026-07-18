@@ -1,0 +1,21 @@
+{
+  "name": "ekko-skills",
+  "owner": {
+    "name": "Mike Coleman",
+    "url": "https://github.com/Ekko-Coleman"
+  },
+  "plugins": [
+    {
+      "name": "loopita",
+      "source": "./loopita",
+      "description": "Meta-orchestration skill: picks an execution strategy (single pass, bounded loop, or parallel sub-agent swarm) and drives it to completion with durable state and audit trails.",
+      "skills": ["./"]
+    },
+    {
+      "name": "no-bad-idea",
+      "source": "./no-bad-idea",
+      "description": "The Court Jester Protocol: swarm brainstorming that fans out persona agents, statistically filters genuine outliers, and synthesizes a baseline-vs-emergent report.",
+      "skills": ["./skills/swarm-brainstorm"]
+    }
+  ]
+}

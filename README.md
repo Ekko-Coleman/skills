@@ -1,5 +1,7 @@
 # Skills
 
+[![skills.sh installs](https://skills.sh/b/Ekko-Coleman/skills)](https://skills.sh/Ekko-Coleman/skills)
+
 A collection of open-source [Claude Code](https://claude.com/claude-code) skills by [Mike Coleman](https://github.com/Ekko-Coleman) — agentic workflows packaged as portable `SKILL.md` bundles, installable via [skills.sh](https://skills.sh) or a plain symlink.
 
 Each skill lives in its own directory with its own README, license, and tests. This repo is the canonical source; skills are published individually to skills.sh.

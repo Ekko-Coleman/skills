@@ -56,9 +56,16 @@ QUEUE_TABLE = config.QUEUE_TABLE
 AUDIT_TABLE = config.AUDIT_TABLE
 MEMORY_TABLE = "memory"
 RECONCILIATION_TABLE = "reconciliation"
+ACTIVITY_TABLE = "activity_log"
+PROPOSAL_TABLE = "proposal"
+DIGEST_TABLE = "digest"
 
 RECONCILIATION_STATUS_COMPLETE = "complete"
 RECONCILIATION_STATUS_PARTIAL = "partial"
+
+PROPOSAL_STATUS_PENDING = "pending"
+PROPOSAL_STATUS_APPROVED = "approved"
+PROPOSAL_STATUS_REJECTED = "rejected"
 
 F = TypeVar("F", bound=Callable[..., Any])
 
@@ -112,6 +119,56 @@ class MemoryRecord:
     tier: str
     summary: str
     importance_score: float
+    created_ts: str
+
+
+@dataclass
+class ActivityEvent:
+    """One structured companion-side action captured for reconciliation.
+
+    The reliable backbone of the "what actually happened today" signal:
+    the live session appends one of these per meaningful action (file
+    created, idea captured, decision made, correction received, skill
+    changed, task audited, external action) via ``companion.log_activity``.
+    """
+
+    id: int
+    ts: str
+    kind: str
+    summary: str
+    refs: list[str]
+    source: str
+
+
+@dataclass
+class Proposal:
+    """A staged self-improvement that changes behavior/config/permission/code.
+
+    Never auto-applied -- surfaced in the morning digest and applied only on
+    explicit user approval (``set_proposal_status``). Durable, additive
+    memory (learnings/prefs/connections) is NOT staged this way; it is
+    auto-written as memory files instead.
+    """
+
+    id: int
+    day: str
+    kind: str
+    summary: str
+    detail: str
+    status: str
+    created_ts: str
+
+
+@dataclass
+class DigestRecord:
+    """The persisted six-section reconciliation prose for a single day.
+
+    Fixes the v1 limitation where digest prose was parsed then discarded --
+    persisting it is what makes a rolling multi-day synthesis possible.
+    """
+
+    day: str
+    sections: dict[str, Any]
     created_ts: str
 
 
@@ -251,6 +308,52 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    # Append-only structured activity log: the reliable "what happened today"
+    # backbone that reconciliation reads alongside audits. refs is a JSON list.
+    conn.execute(
+        f"""
+        CREATE TABLE IF NOT EXISTS {ACTIVITY_TABLE} (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ts TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            summary TEXT NOT NULL,
+            refs TEXT NOT NULL,
+            source TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        f"CREATE INDEX IF NOT EXISTS idx_{ACTIVITY_TABLE}_ts ON {ACTIVITY_TABLE}(ts)"
+    )
+    # Staged self-improvement proposals (behavior/config/permission/code).
+    # Human-gated: written pending, applied only on explicit approval.
+    conn.execute(
+        f"""
+        CREATE TABLE IF NOT EXISTS {PROPOSAL_TABLE} (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            day TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            summary TEXT NOT NULL,
+            detail TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT '{PROPOSAL_STATUS_PENDING}',
+            created_ts TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        f"CREATE INDEX IF NOT EXISTS idx_{PROPOSAL_TABLE}_status ON {PROPOSAL_TABLE}(status)"
+    )
+    # Persisted six-section reconciliation prose, one row per day, so a
+    # rolling multi-day synthesis can read prior days back.
+    conn.execute(
+        f"""
+        CREATE TABLE IF NOT EXISTS {DIGEST_TABLE} (
+            day TEXT PRIMARY KEY,
+            sections TEXT NOT NULL,
+            created_ts TEXT NOT NULL
+        )
+        """
+    )
 
 
 def _connect(db_path: str, timeout: float) -> sqlite3.Connection:
@@ -316,6 +419,37 @@ def _row_to_memory_record(row: sqlite3.Row) -> MemoryRecord:
         tier=row["tier"],
         summary=row["summary"],
         importance_score=row["importance_score"],
+        created_ts=row["created_ts"],
+    )
+
+
+def _row_to_activity_event(row: sqlite3.Row) -> ActivityEvent:
+    return ActivityEvent(
+        id=row["id"],
+        ts=row["ts"],
+        kind=row["kind"],
+        summary=row["summary"],
+        refs=json.loads(row["refs"]),
+        source=row["source"],
+    )
+
+
+def _row_to_proposal(row: sqlite3.Row) -> Proposal:
+    return Proposal(
+        id=row["id"],
+        day=row["day"],
+        kind=row["kind"],
+        summary=row["summary"],
+        detail=row["detail"],
+        status=row["status"],
+        created_ts=row["created_ts"],
+    )
+
+
+def _row_to_digest_record(row: sqlite3.Row) -> DigestRecord:
+    return DigestRecord(
+        day=row["day"],
+        sections=json.loads(row["sections"]),
         created_ts=row["created_ts"],
     )
 
@@ -757,6 +891,147 @@ def prune_reconciled_audits(retention_days: int, db_path: Optional[str] = None) 
     return _prune_reconciled_audits_impl(db_path or config.DB_PATH, retention_days)
 
 
+@_with_write_retry
+def _log_activity_event_impl(
+    db_path: str, kind: str, summary: str, refs: list[str], source: str
+) -> int:
+    conn = _connect(db_path, WRITE_CONNECT_TIMEOUT_SECONDS)
+    try:
+        cur = conn.execute(
+            f"""
+            INSERT INTO {ACTIVITY_TABLE} (ts, kind, summary, refs, source)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (_now_iso(), kind, summary, json.dumps(refs), source),
+        )
+        return cur.lastrowid
+    finally:
+        conn.close()
+
+
+def log_activity_event(
+    kind: str,
+    summary: str,
+    refs: Optional[list[str]] = None,
+    source: str = "companion",
+    db_path: Optional[str] = None,
+) -> int:
+    """Append one structured activity event. Returns the new event id.
+
+    This store layer does not validate ``kind`` -- callers
+    (``companion.log_activity``) own the enum, mirroring how the store
+    accepts tier/status strings without judging them.
+    """
+    return _log_activity_event_impl(
+        db_path or config.DB_PATH, kind, summary, refs or [], source
+    )
+
+
+@_with_write_retry
+def _stage_proposal_impl(
+    db_path: str, day: str, kind: str, summary: str, detail: str
+) -> int:
+    conn = _connect(db_path, WRITE_CONNECT_TIMEOUT_SECONDS)
+    try:
+        cur = conn.execute(
+            f"""
+            INSERT INTO {PROPOSAL_TABLE} (day, kind, summary, detail, status, created_ts)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (day, kind, summary, detail, PROPOSAL_STATUS_PENDING, _now_iso()),
+        )
+        return cur.lastrowid
+    finally:
+        conn.close()
+
+
+def stage_proposal(
+    day: str, kind: str, summary: str, detail: str, db_path: Optional[str] = None
+) -> int:
+    """Stage a self-improvement proposal as pending. Returns the new id.
+
+    Never applies anything -- it only records the proposal so the digest can
+    surface it and the user can approve or reject it later.
+    """
+    return _stage_proposal_impl(db_path or config.DB_PATH, day, kind, summary, detail)
+
+
+@_with_write_retry
+def _set_proposal_status_impl(db_path: str, proposal_id: int, status: str) -> bool:
+    conn = _connect(db_path, WRITE_CONNECT_TIMEOUT_SECONDS)
+    try:
+        cur = conn.execute(
+            f"UPDATE {PROPOSAL_TABLE} SET status = ? WHERE id = ?",
+            (status, proposal_id),
+        )
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def set_proposal_status(
+    proposal_id: int, status: str, db_path: Optional[str] = None
+) -> bool:
+    """Transition a staged proposal (e.g. to approved/rejected on user action).
+
+    Returns False if no proposal with that id exists.
+    """
+    return _set_proposal_status_impl(db_path or config.DB_PATH, proposal_id, status)
+
+
+@_with_write_retry
+def _clear_pending_proposals_for_day_impl(db_path: str, day: str) -> int:
+    conn = _connect(db_path, WRITE_CONNECT_TIMEOUT_SECONDS)
+    try:
+        cur = conn.execute(
+            f"DELETE FROM {PROPOSAL_TABLE} WHERE day = ? AND status = ?",
+            (day, PROPOSAL_STATUS_PENDING),
+        )
+        return cur.rowcount
+    finally:
+        conn.close()
+
+
+def clear_pending_proposals_for_day(day: str, db_path: Optional[str] = None) -> int:
+    """Delete a day's still-pending proposals so re-reconciliation is idempotent.
+
+    Only ``pending`` proposals for the given day are removed -- ones the user
+    has already ``approved``/``rejected`` are left untouched. Returns the count
+    deleted. Callers re-stage the day's proposals immediately after, so a
+    retried reconciliation never accumulates duplicates.
+    """
+    return _clear_pending_proposals_for_day_impl(db_path or config.DB_PATH, day)
+
+
+@_with_write_retry
+def _upsert_digest_impl(db_path: str, day: str, sections: dict[str, Any]) -> None:
+    conn = _connect(db_path, WRITE_CONNECT_TIMEOUT_SECONDS)
+    try:
+        conn.execute(
+            f"""
+            INSERT INTO {DIGEST_TABLE} (day, sections, created_ts)
+            VALUES (?, ?, ?)
+            ON CONFLICT(day) DO UPDATE SET
+                sections = excluded.sections,
+                created_ts = excluded.created_ts
+            """,
+            (day, json.dumps(sections), _now_iso()),
+        )
+    finally:
+        conn.close()
+
+
+def upsert_digest(
+    day: str, sections: dict[str, Any], db_path: Optional[str] = None
+) -> None:
+    """Idempotently persist a day's six-section digest prose.
+
+    Re-running reconciliation for the same day overwrites the row rather
+    than duplicating it, mirroring ``mark_day_reconciled``'s upsert shape.
+    """
+    _upsert_digest_impl(db_path or config.DB_PATH, day, sections)
+
+
 # --- reads ------------------------------------------------------------------
 
 
@@ -869,5 +1144,86 @@ def check_integrity(db_path: Optional[str] = None) -> bool:
     try:
         row = conn.execute("PRAGMA integrity_check").fetchone()
         return row is not None and row[0] == "ok"
+    finally:
+        conn.close()
+
+
+@_with_read_guard
+def get_activity_for_day(day: str, db_path: Optional[str] = None) -> list[ActivityEvent]:
+    """Activity events whose ts falls on the given day (SQLite's date())."""
+    conn = _connect(db_path or config.DB_PATH, READ_CONNECT_TIMEOUT_SECONDS)
+    try:
+        rows = conn.execute(
+            f"SELECT * FROM {ACTIVITY_TABLE} WHERE date(ts) = ? ORDER BY id ASC",
+            (day,),
+        ).fetchall()
+        return [_row_to_activity_event(row) for row in rows]
+    finally:
+        conn.close()
+
+
+@_with_read_guard
+def get_pending_proposals(db_path: Optional[str] = None) -> list[Proposal]:
+    """All staged proposals still awaiting a decision, oldest first."""
+    conn = _connect(db_path or config.DB_PATH, READ_CONNECT_TIMEOUT_SECONDS)
+    try:
+        rows = conn.execute(
+            f"SELECT * FROM {PROPOSAL_TABLE} WHERE status = ? ORDER BY id ASC",
+            (PROPOSAL_STATUS_PENDING,),
+        ).fetchall()
+        return [_row_to_proposal(row) for row in rows]
+    finally:
+        conn.close()
+
+
+@_with_read_guard
+def get_digest(day: str, db_path: Optional[str] = None) -> Optional[DigestRecord]:
+    """The persisted digest for a single day, or None if not reconciled yet."""
+    conn = _connect(db_path or config.DB_PATH, READ_CONNECT_TIMEOUT_SECONDS)
+    try:
+        row = conn.execute(
+            f"SELECT * FROM {DIGEST_TABLE} WHERE day = ?", (day,)
+        ).fetchone()
+        return _row_to_digest_record(row) if row is not None else None
+    finally:
+        conn.close()
+
+
+@_with_read_guard
+def get_recent_digests(n_days: int, db_path: Optional[str] = None) -> list[DigestRecord]:
+    """The most recent ``n_days`` persisted digests, most-recent day first.
+
+    Feeds the rolling multi-day synthesis window. Ordered by ``day`` DESC so
+    the caller can take a window ending "today"; reverse it for chronological
+    presentation.
+    """
+    conn = _connect(db_path or config.DB_PATH, READ_CONNECT_TIMEOUT_SECONDS)
+    try:
+        rows = conn.execute(
+            f"SELECT * FROM {DIGEST_TABLE} ORDER BY day DESC LIMIT ?",
+            (n_days,),
+        ).fetchall()
+        return [_row_to_digest_record(row) for row in rows]
+    finally:
+        conn.close()
+
+
+@_with_read_guard
+def get_digests_in_range(
+    start_day: str, end_day: str, db_path: Optional[str] = None
+) -> list[DigestRecord]:
+    """Persisted digests with ``start_day <= day <= end_day``, chronological.
+
+    The date-windowed primitive the weekly synthesis needs -- unlike
+    ``get_recent_digests`` (a plain most-recent-N), this bounds a specific
+    week regardless of any later days already reconciled.
+    """
+    conn = _connect(db_path or config.DB_PATH, READ_CONNECT_TIMEOUT_SECONDS)
+    try:
+        rows = conn.execute(
+            f"SELECT * FROM {DIGEST_TABLE} WHERE day >= ? AND day <= ? ORDER BY day ASC",
+            (start_day, end_day),
+        ).fetchall()
+        return [_row_to_digest_record(row) for row in rows]
     finally:
         conn.close()

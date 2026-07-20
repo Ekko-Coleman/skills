@@ -62,7 +62,8 @@ curl -X POST localhost:8765 --data 'look into that flaky deploy job'
 ```
 
 Configuration is environment-driven: `TETHR_DB_PATH` (default `~/.tethr/tethr.db`),
-`TETHR_IDEAS_PATH` (default `~/.tethr/ideas/`), `TETHR_INTAKE_PORT` (default `8765`).
+`TETHR_IDEAS_PATH` (default `~/.tethr/ideas/`), `TETHR_MEMORY_PATH` (default
+`~/.tethr/memory/`), `TETHR_INTAKE_PORT` (default `8765`).
 
 ## Layout
 
@@ -70,10 +71,10 @@ Configuration is environment-driven: `TETHR_DB_PATH` (default `~/.tethr/tethr.db
 tethr/
 ├── SKILL.md                  # skill entry point: becoming Tethr, detached mode, config
 ├── tethr/                    # stdlib-only Python package
-│   ├── companion.py          # SYSTEM_PROMPT (the behavior contract) + chat-capture helpers
-│   ├── store.py              # SQLite queue/audit/memory store (WAL, leases, fencing)
+│   ├── companion.py          # SYSTEM_PROMPT (the behavior contract) + chat-capture + activity log helpers
+│   ├── store.py              # SQLite queue/audit/memory/activity/proposal/digest store (WAL, leases, fencing)
 │   ├── triage.py             # triage prompt builder + response validation
-│   ├── dream_stage.py        # nightly reconciliation, digest, housekeeping
+│   ├── dream_stage.py        # nightly reconciliation, file memory + staged proposals, rolling digest, housekeeping
 │   ├── intake_http.py        # localhost ack-after-write capture listener
 │   └── config.py             # env-derived paths and constants
 ├── scripts/                  # tethr-watch (bootstrap), tethr-dream (debug entry)
@@ -85,9 +86,14 @@ tethr/
 
 ## Status
 
-Personal project, v1, in daily operation on the author's machine for a few weeks. Known
-limitations are documented honestly in [`references/operations.md`](./references/operations.md)
-(notably: dream-stage digest prose is recomputed, not persisted; cron firing times drift).
+Personal project, in daily operation on the author's machine. The dream-cycle v2 build adds
+a structured activity log (so reconciliation sees chat-side work, not just audits), a
+six-section digest, auto-applied durable memory files (frontmatter + `MEMORY.md` index)
+with human-gated proposals for anything that changes behavior/config/permissions/code, and a
+rolling multi-day + weekly synthesis. Digest prose is now persisted. Known limitations are
+documented honestly in [`references/operations.md`](./references/operations.md) (notably:
+cron firing times drift). Deferred follow-ups: a nightly transcript sweep, a timed ~7am push
+(delivery is currently at next check-in), and full launchd permanence across reboot/hard-kill.
 
 ## Development
 

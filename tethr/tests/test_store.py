@@ -537,3 +537,134 @@ def test_prune_reconciled_audits_only_removes_confirmed_reconciled_days(
     assert pruned_ids == [reconciled_audit_id]
     assert store.get_audit(reconciled_audit_id, db_path=db_path) is None
     assert store.get_audit(unreconciled_audit_id, db_path=db_path) is not None
+
+
+# --- activity log ------------------------------------------------------
+
+
+def test_activity_event_roundtrips_with_refs(db_path: str) -> None:
+    from datetime import datetime, timezone
+
+    event_id = store.log_activity_event(
+        "file_created",
+        "wrote plan.md",
+        refs=["/tmp/plan.md", "note-1"],
+        source="companion",
+        db_path=db_path,
+    )
+
+    today = datetime.now(timezone.utc).date().isoformat()
+    events = store.get_activity_for_day(today, db_path=db_path)
+
+    assert len(events) == 1
+    ev = events[0]
+    assert ev.id == event_id
+    assert ev.kind == "file_created"
+    assert ev.summary == "wrote plan.md"
+    assert ev.refs == ["/tmp/plan.md", "note-1"]
+    assert ev.source == "companion"
+
+
+def test_activity_event_defaults_empty_refs_and_source(db_path: str) -> None:
+    from datetime import datetime, timezone
+
+    store.log_activity_event("decision_made", "chose SQLite", db_path=db_path)
+
+    today = datetime.now(timezone.utc).date().isoformat()
+    events = store.get_activity_for_day(today, db_path=db_path)
+
+    assert len(events) == 1
+    assert events[0].refs == []
+    assert events[0].source == "companion"
+
+
+def test_get_activity_for_day_filters_by_day(db_path: str) -> None:
+    from datetime import datetime, timezone
+
+    store.log_activity_event("idea_captured", "an idea", db_path=db_path)
+
+    today = datetime.now(timezone.utc).date().isoformat()
+    assert len(store.get_activity_for_day(today, db_path=db_path)) == 1
+    assert store.get_activity_for_day("1999-12-31", db_path=db_path) == []
+
+
+# --- proposals ---------------------------------------------------------
+
+
+def test_stage_proposal_defaults_to_pending(db_path: str) -> None:
+    pid = store.stage_proposal(
+        "2026-07-20",
+        "behavior",
+        "Ask before archiving ideas",
+        "Add an explicit confirm step to the idea-archive flow.",
+        db_path=db_path,
+    )
+
+    pending = store.get_pending_proposals(db_path=db_path)
+
+    assert len(pending) == 1
+    p = pending[0]
+    assert p.id == pid
+    assert p.day == "2026-07-20"
+    assert p.kind == "behavior"
+    assert p.summary == "Ask before archiving ideas"
+    assert p.detail == "Add an explicit confirm step to the idea-archive flow."
+    assert p.status == store.PROPOSAL_STATUS_PENDING
+
+
+def test_set_proposal_status_removes_from_pending(db_path: str) -> None:
+    pid = store.stage_proposal(
+        "2026-07-20", "config", "bump loop to 12m", "detail", db_path=db_path
+    )
+
+    assert store.set_proposal_status(pid, store.PROPOSAL_STATUS_APPROVED, db_path=db_path)
+    assert store.get_pending_proposals(db_path=db_path) == []
+
+
+def test_set_proposal_status_missing_id_returns_false(db_path: str) -> None:
+    assert not store.set_proposal_status(999, store.PROPOSAL_STATUS_REJECTED, db_path=db_path)
+
+
+# --- digest persistence ------------------------------------------------
+
+
+def test_upsert_digest_roundtrips_sections(db_path: str) -> None:
+    sections = {
+        "recap": "did things",
+        "decisions_needed": "none",
+        "learnings": "learned things",
+        "forward_nudges": "keep going",
+        "connections": "x relates to y",
+        "self_improvements": "wrote a memory",
+    }
+    store.upsert_digest("2026-07-20", sections, db_path=db_path)
+
+    rec = store.get_digest("2026-07-20", db_path=db_path)
+
+    assert rec is not None
+    assert rec.day == "2026-07-20"
+    assert rec.sections == sections
+
+
+def test_upsert_digest_overwrites_same_day(db_path: str) -> None:
+    store.upsert_digest("2026-07-20", {"recap": "v1"}, db_path=db_path)
+    store.upsert_digest("2026-07-20", {"recap": "v2"}, db_path=db_path)
+
+    rec = store.get_digest("2026-07-20", db_path=db_path)
+
+    assert rec is not None
+    assert rec.sections == {"recap": "v2"}
+    assert len(store.get_recent_digests(10, db_path=db_path)) == 1
+
+
+def test_get_digest_missing_day_returns_none(db_path: str) -> None:
+    assert store.get_digest("2000-01-01", db_path=db_path) is None
+
+
+def test_get_recent_digests_orders_most_recent_first_and_limits(db_path: str) -> None:
+    for day in ["2026-07-18", "2026-07-19", "2026-07-20"]:
+        store.upsert_digest(day, {"recap": day}, db_path=db_path)
+
+    recent = store.get_recent_digests(2, db_path=db_path)
+
+    assert [r.day for r in recent] == ["2026-07-20", "2026-07-19"]

@@ -39,12 +39,38 @@ Field notes from running Tethr continuously. Read this before debugging scheduli
   boundary. Anything that can reach the port can enqueue, which is exactly why
   `SYSTEM_PROMPT` treats every payload as untrusted data, at both triage and processing time.
 
+## Dream-cycle v2 (activity log, file memory, proposals, synthesis)
+
+- **The activity log is the reliable backbone.** Reconciliation used to see only `audit`
+  records + needs-review items, so chat-side work was invisible and digests said "nothing
+  happened." The live session now calls `tethr.companion.log_activity(kind, summary, refs=...)`
+  as it works (one event per meaningful action); the nightly dream-stage reads
+  `store.get_activity_for_day(day)` alongside audits. If the digest looks empty on a busy day,
+  the first thing to check is whether `log_activity` calls are actually being made.
+- **Digest prose IS now persisted** (a `digest` table, one six-section row per day, via
+  `store.upsert_digest`). This is what makes the rolling multi-day view and weekly synthesis
+  possible; it also fixes the old "prose doesn't survive a session boundary" limitation.
+- **Memory is dual-layer, and additive.** SQLite `memory` rows stay the dream-cycle's
+  idempotency/bookkeeping source of truth; `apply_reconciliation_result` ALSO auto-writes
+  durable learnings/prefs/connections as Markdown files under `TETHR_MEMORY_PATH`
+  (`~/.tethr/memory/`) with frontmatter + a `MEMORY.md` index. All auto-applied memory is
+  additive and reversible (delete the file to revert). Memory file slugs are sanitized to
+  `[a-z0-9-]`, so a garbled name can't traverse out of the memory dir.
+- **Self-improvement is human-gated.** Only durable memory is auto-applied. Anything that
+  changes behavior/config/permissions/code is STAGED as a pending `proposal` and surfaced in
+  the morning digest; it is applied only on explicit approval (`store.set_proposal_status`).
+  Re-running a day's reconciliation clears that day's pending proposals first, so retries
+  never double-stage.
+
+## Deferred follow-ups (NOT built in dream-cycle v2)
+
+- **Nightly transcript sweep** of session journals to catch what the activity log missed.
+- **Timed ~7am morning push** (`PushNotification` / companion message). Delivery is currently
+  pull-based: the digest is surfaced at the next check-in.
+- **Full launchd LaunchAgent permanence.** The current re-arm (startup + every-firing cron
+  renewal) is a self-healing *interim* that survives session death but NOT reboot/hard-kill.
+
 ## Known limitations
 
-- **Dream-stage's rich digest text is not persisted.** `apply_reconciliation_result` stores
-  only the `memory_entries` from the reconciliation response; the free-text digest fields
-  (`completed_summary`, `pending_summary`, `learned`) are discarded, and `generate_digest`
-  recomputes a minimal digest from stored memory entries plus the needs-review list. Don't
-  assume digest prose survives a session boundary. Known, not yet fixed.
 - `scripts/tethr-dream` runs only the deterministic dream-stage pieces (defer stale items,
   housekeeping, status printout). The reconciliation judgment requires the live session.

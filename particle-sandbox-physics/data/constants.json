@@ -1,0 +1,32 @@
+{
+  "_meta": {
+    "source": "CODATA 2022 recommended values (Mohr, Newell, Taylor & Tiesinga, Rev. Mod. Phys. 2024 / physics.nist.gov/cuu/Constants).",
+    "note": "The constant VALUES are facts and are freely reproduced (scipy.constants, R 'constants', etc.). This file is a hand-curated re-packaging of the CODATA 2022 values; it does not reproduce any NIST SRD compilation. Regenerate with scripts/gen_constants.py (prefers scipy.constants when installed). See LICENSES.md.",
+    "codata_year": 2022
+  },
+  "constants": {
+    "speed_of_light": {"value": 299792458.0, "unit": "m/s", "exact": true, "symbol": "c"},
+    "planck": {"value": 6.62607015e-34, "unit": "J*s", "exact": true, "symbol": "h"},
+    "reduced_planck": {"value": 1.054571817e-34, "unit": "J*s", "exact": false, "symbol": "hbar"},
+    "elementary_charge": {"value": 1.602176634e-19, "unit": "C", "exact": true, "symbol": "e"},
+    "boltzmann": {"value": 1.380649e-23, "unit": "J/K", "exact": true, "symbol": "k_B"},
+    "avogadro": {"value": 6.02214076e23, "unit": "1/mol", "exact": true, "symbol": "N_A"},
+    "gas_constant": {"value": 8.314462618, "unit": "J/(mol*K)", "exact": true, "symbol": "R"},
+    "electron_mass": {"value": 9.1093837139e-31, "unit": "kg", "exact": false, "symbol": "m_e"},
+    "proton_mass": {"value": 1.67262192595e-27, "unit": "kg", "exact": false, "symbol": "m_p"},
+    "neutron_mass": {"value": 1.67492750056e-27, "unit": "kg", "exact": false, "symbol": "m_n"},
+    "atomic_mass_unit": {"value": 1.66053906892e-27, "unit": "kg", "exact": false, "symbol": "u"},
+    "vacuum_permittivity": {"value": 8.8541878188e-12, "unit": "F/m", "exact": false, "symbol": "epsilon_0"},
+    "vacuum_permeability": {"value": 1.25663706127e-6, "unit": "N/A^2", "exact": false, "symbol": "mu_0"},
+    "coulomb_constant": {"value": 8.9875517862e9, "unit": "N*m^2/C^2", "exact": false, "symbol": "k_e"},
+    "gravitational_constant": {"value": 6.67430e-11, "unit": "m^3/(kg*s^2)", "exact": false, "symbol": "G"},
+    "fine_structure": {"value": 7.2973525643e-3, "unit": "dimensionless", "exact": false, "symbol": "alpha"},
+    "inverse_fine_structure": {"value": 137.035999177, "unit": "dimensionless", "exact": false, "symbol": "1/alpha"},
+    "bohr_radius": {"value": 5.29177210544e-11, "unit": "m", "exact": false, "symbol": "a_0"},
+    "rydberg": {"value": 10973731.568157, "unit": "1/m", "exact": false, "symbol": "R_inf"},
+    "stefan_boltzmann": {"value": 5.670374419e-8, "unit": "W/(m^2*K^4)", "exact": false, "symbol": "sigma"},
+    "standard_gravity": {"value": 9.80665, "unit": "m/s^2", "exact": true, "symbol": "g_0"},
+    "electron_volt": {"value": 1.602176634e-19, "unit": "J", "exact": true, "symbol": "eV"},
+    "hartree_energy": {"value": 4.3597447222060e-18, "unit": "J", "exact": false, "symbol": "E_h"}
+  }
+}

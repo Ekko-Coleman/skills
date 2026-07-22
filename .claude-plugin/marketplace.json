@@ -22,6 +22,12 @@
       "source": "./swarm-brainstorm",
       "description": "The Court Jester Protocol: swarm brainstorming that fans out persona agents, statistically filters genuine outliers, and synthesizes a baseline-vs-emergent report.",
       "skills": ["./"]
+    },
+    {
+      "name": "particle-sandbox-physics",
+      "source": "./particle-sandbox-physics",
+      "description": "Graduate-grade physics/materials engine for a particle sandbox: governing equations, canonical parameters (Lennard-Jones, Van der Waals, CODATA 2022), integrator selection, an executable conservation-law validation harness, and bundled/fetchable open datasets with a licensing manifest.",
+      "skills": ["./"]
     }
   ]
 }

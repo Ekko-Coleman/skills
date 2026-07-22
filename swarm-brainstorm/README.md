@@ -57,9 +57,14 @@ Invoke the skill with a problem statement and an optional swarm size:
 ```
 
 Size tiers map to mixed opus/sonnet/haiku fleets (roughly 14 / 28 / 56 / 112 agents for
-s/m/l/xl); larger tiers trip a cost-confirmation gate. If no size is given, a conservative
-default is used. Output lands in `runs/<run-id>/` with `report.md` (baseline vs. emergent
-ideas, or a truthful "no outliers" outcome report) and a self-contained `report.html`.
+s/m/l/xl). If no size is given, a conservative default is used. Output lands in
+`runs/<run-id>/` with `report.md` (baseline vs. emergent ideas, or a truthful "no outliers"
+outcome report) and a self-contained `report.html`.
+
+> [!CAUTION]
+> Larger tiers fan out a lot of parallel model calls and trip a cost-confirmation gate
+> before running. Start small (`s`/`m`) when validating a prompt; reserve `l`/`xl` for
+> problems that genuinely warrant the volume.
 
 ## Layout
 

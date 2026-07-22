@@ -13,6 +13,7 @@ Each skill lives in its own directory with its own README, license, and tests. T
 | [**loopita**](./loopita) | Meta-orchestration for complex or large work. Analyzes a task, picks an execution strategy — a single iterative pass, a bounded loop with an explicit end condition, or a parallel swarm of sub-agents — and drives it to completion while keeping the main context lean. Persists state to files, produces a detailed audit on completion, and learns across runs. |
 | [**tethr**](./tethr) | A personal, always-on daily companion: one persistent session that is both a chat companion and a background orchestrator — durable SQLite task queue, self-wake processing every ~10 minutes, reasoning-based triage, honest audit trails, an idea archive, and a nightly "dream stage" that reconciles the day into memory and a morning digest. |
 | [**swarm-brainstorm**](./swarm-brainstorm) | Brute-force creative ideation, a.k.a. *The Court Jester Protocol*. Fans out a swarm of cheap, radically-constrained persona agents to populate the tails of the model's output distribution, statistically filters genuine outliers from both consensus and noise, and synthesizes the survivors into a baseline-vs-emergent report. |
+| [**particle-sandbox-physics**](./particle-sandbox-physics) | Graduate-grade physics and materials engine for building a particle sandbox. Encodes the governing equations, canonical numeric parameters (Lennard-Jones, Van der Waals, CODATA 2022), an integrator-selection rule, an executable conservation-law validation harness, and open scientific datasets with an explicit licensing manifest. |
 
 ### loopita — orchestration
 
@@ -40,6 +41,14 @@ A single brainstorm prompt returns the confident *middle* of a model's output di
 /swarm-brainstorm How might we onboard users without a signup form? size: m
 ```
 
+### particle-sandbox-physics — physics engine reference
+
+Building a particle simulator quietly fails on the details: a forward-Euler integrator that spirals a stable orbit outward, a mistyped constant, mixed unit systems, an unshifted Lennard-Jones cutoff. `particle-sandbox-physics` turns the model into a graduate-level physics reference that loads its numbers from bundled data instead of memory, picks the right integrator per domain (default velocity Verlet), and *validates* conservative systems with deterministic scripts before you trust them. It spans classical mechanics, molecular dynamics, thermodynamics, SPH fluids, electromagnetism, and subatomic modes, and ships open datasets (periodic table, PDG, AME, COD) with an explicit licensing manifest.
+
+```text
+> My molecular-dynamics energy keeps drifting — which integrator and timestep should I use?
+```
+
 ## Installation
 
 With the [skills.sh](https://skills.sh) CLI, install any skill straight from this repo:
@@ -48,6 +57,7 @@ With the [skills.sh](https://skills.sh) CLI, install any skill straight from thi
 # Install a skill into the current project
 npx skills add Ekko-Coleman/skills@loopita
 npx skills add Ekko-Coleman/skills@swarm-brainstorm
+npx skills add Ekko-Coleman/skills@particle-sandbox-physics
 
 # ...or globally, for all projects
 npx skills add Ekko-Coleman/skills@loopita -g
@@ -60,6 +70,7 @@ git clone https://github.com/Ekko-Coleman/skills.git && cd skills
 ln -s "$(pwd)/loopita" ~/.claude/skills/loopita
 ln -s "$(pwd)/swarm-brainstorm" ~/.claude/skills/swarm-brainstorm
 ln -s "$(pwd)/tethr" ~/.claude/skills/tethr
+ln -s "$(pwd)/particle-sandbox-physics" ~/.claude/skills/particle-sandbox-physics
 ```
 
 Some skills have extra requirements (e.g. Python packages for `swarm-brainstorm`'s filter stage) — check the skill's own README before first use.
@@ -75,9 +86,10 @@ Each skill is a self-contained directory at the repo root — `SKILL.md` entry p
 
 ```text
 skills/
-├── loopita/            # orchestration skill
-├── swarm-brainstorm/   # swarm ideation skill (Court Jester Protocol)
-└── tethr/              # always-on daily companion skill
+├── loopita/                   # orchestration skill
+├── swarm-brainstorm/          # swarm ideation skill (Court Jester Protocol)
+├── tethr/                     # always-on daily companion skill
+└── particle-sandbox-physics/  # physics/materials engine reference skill
 ```
 
 ## License

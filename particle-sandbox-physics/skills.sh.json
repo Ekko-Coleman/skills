@@ -1,0 +1,11 @@
+{
+  "$schema": "https://skills.sh/schemas/skills.sh.schema.json",
+  "notGrouped": "bottom",
+  "groupings": [
+    {
+      "title": "Simulation",
+      "description": "Graduate-grade physics and materials engine for building a particle sandbox simulator — governing equations, canonical parameters, integrator selection, a conservation-law validation harness, and open scientific datasets with explicit licensing.",
+      "skills": ["particle-sandbox-physics"]
+    }
+  ]
+}

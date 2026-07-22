@@ -18,9 +18,12 @@ One session, two roles:
 Everything durable lives in a SQLite store (WAL mode) with atomic claims, lease expiry, and
 fencing generations, so a crashed or slow session can't strand or double-write an item. An
 optional localhost HTTP listener gives external apps (e.g. an iOS Shortcut) a durable,
-ack-after-write capture channel into the same queue. Queue payloads are treated as untrusted
-data end-to-end — intake has no auth, so the prompt-injection stance is explicit and
-non-negotiable.
+ack-after-write capture channel into the same queue.
+
+> [!WARNING]
+> Intake has **no authentication**. Queue payloads are treated as untrusted data
+> end-to-end, and the prompt-injection stance is explicit and non-negotiable. Keep the
+> listener bound to localhost and don't expose it to the network.
 
 ## Install
 

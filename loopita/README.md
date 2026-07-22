@@ -18,9 +18,10 @@ orchestrating Claude *when and how* to drive them, plus small Python scripts tha
 engine doesn't cover: durable task/agent/audit state, tracking-file query, report assembly, and a
 two-tier learnings store.
 
-A skill is markdown + scripts, **not a running daemon**. So "monitor context after each response"
-and "track quota" are *instructions the orchestrator follows*, not autonomous background loops.
-Loopita is honest about that boundary.
+> [!NOTE]
+> A skill is markdown + scripts, **not a running daemon**. So "monitor context after each
+> response" and "track quota" are *instructions the orchestrator follows*, not autonomous
+> background loops. Loopita is honest about that boundary.
 
 ## Install
 
